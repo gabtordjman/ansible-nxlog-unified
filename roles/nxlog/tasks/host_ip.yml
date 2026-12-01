@@ -1,0 +1,42 @@
+---
+# host_ip_address wins. An inventory ansible_host is used when it is an IP.
+# Otherwise the address comes from facts, which is what defaults/main.yml describes.
+- name: Reset the host IP before resolving it
+  set_fact:
+    nxlog_host_ip: ""
+
+- name: Use the explicit host IP address
+  set_fact:
+    nxlog_host_ip: "{{ host_ip_address }}"
+  when: host_ip_address | default('') | length > 0
+
+- name: Use the inventory ansible_host when it is an IP address
+  set_fact:
+    nxlog_host_ip: "{{ ansible_host }}"
+  when:
+    - nxlog_host_ip | length == 0
+    - ansible_host is defined
+    - >-
+        ansible_host is match('^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$')
+        or (':' in ansible_host and ansible_host is match('^[0-9a-fA-F:]+$'))
+
+- name: Use the default IPv4 address from facts
+  set_fact:
+    nxlog_host_ip: "{{ ansible_default_ipv4.address }}"
+  when:
+    - nxlog_host_ip | length == 0
+    - ansible_default_ipv4.address is defined
+    - ansible_default_ipv4.address | length > 0
+
+- name: Use the first non-loopback address from facts
+  set_fact:
+    nxlog_host_ip: "{{ ansible_ip_addresses | reject('match', '^127\\.') | list | first }}"
+  when:
+    - nxlog_host_ip | length == 0
+    - ansible_ip_addresses is defined
+    - (ansible_ip_addresses | reject('match', '^127\.') | list | length) > 0
+
+- name: Fall back to the inventory hostname
+  set_fact:
+    nxlog_host_ip: "{{ inventory_hostname }}"
+  when: nxlog_host_ip | length == 0

@@ -1,55 +1,38 @@
 ---
-# ============================================================================
-# IP ADDRESS - Retrieve from inventory
-# ============================================================================
-- name: Set host IP address from inventory
-  set_fact:
-    nxlog_host_ip: "{{ ansible_host }}"
+- name: Set host IP address
+  include_tasks: host_ip.yml
 
 # ============================================================================
 # CHECK EXISTING INSTALLATION
 # ============================================================================
-# Method 1: Check via Windows service (win_service module)
-- name: Check if NXLog service exists
-  win_service:
-    name: '{{ nxlog_service_name }}'
-  register: nxlog_service_check
-  changed_when: false
-  ignore_errors: yes  # Avoid error if service does not exist
+- name: Detect an existing NXLog installation
+  include_tasks: detect_windows_install.yml
 
-# Method 2: Check via executable file (win_stat module)
-- name: Check if NXLog executable exists
-  win_stat:
-    path: '{{ nxlog_windows_install_dir }}\nxlog.exe'
-  register: nxlog_exe_check
+- name: Read the installed NXLog file version
+  community.windows.win_file_version:
+    path: '{{ nxlog_actual_install_dir }}\nxlog.exe'
+  register: nxlog_file_version
   changed_when: false
+  when: nxlog_installed_paths | length > 0
 
-# Method 3: Check via Windows registry (win_reg_stat module)
-- name: Look for NXLog in the uninstall registry
-  win_reg_stat:
-    path: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall
-  register: uninstall_registry
-  changed_when: false
-
-# Determine current version based on checks
 - name: Determine current NXLog version on Windows
   set_fact:
-    nxlog_current_version: >-
-      {{
-        'NOT_INSTALLED' if not nxlog_service_check.exists and 
-                          not nxlog_exe_check.stat.exists
-        else 'INSTALLED_NO_VERSION'
-      }}
+    nxlog_current_version: "{{ 'NOT_INSTALLED' if (nxlog_installed_paths | length == 0) else ((nxlog_file_version.product_version | default('') | trim) or (nxlog_file_version.file_version | default('') | trim) or 'INSTALLED_NO_VERSION') }}"
 
 # ============================================================================
 # INSTALLATION CONDITIONS
 # ============================================================================
+# INSTALLED_NO_VERSION means the executable is present but its version could
+# not be read. Leave it in place and still deploy the configuration.
 - name: Determine if installation or update is required
   set_fact:
     nxlog_needs_install: >-
       {{
         nxlog_current_version == 'NOT_INSTALLED' or
-        nxlog_current_version == 'INSTALLED_NO_VERSION'
+        (
+          nxlog_current_version != 'INSTALLED_NO_VERSION' and
+          (nxlog_version not in nxlog_current_version)
+        )
       }}
 
 # ============================================================================
@@ -75,39 +58,18 @@
   register: nxlog_installation
   when: nxlog_needs_install | bool
 
-# ============================================================================
-# DETECT INSTALLATION PATH
-# ============================================================================
-- name: Test possible installation paths
-  win_stat:
-    path: '{{ item }}\nxlog.exe'
-  loop:
-    - 'C:\Program Files\nxlog'
-    - 'C:\Program Files (x86)\nxlog'
-  register: nxlog_path_tests
-  when: nxlog_installation is changed or nxlog_current_version != 'NOT_INSTALLED'
+- name: Detect the installation path after an install
+  include_tasks: detect_windows_install.yml
+  when: nxlog_needs_install | bool and nxlog_installation is changed
 
-- name: Determine actual installation path
-  set_fact:
-    nxlog_actual_install_dir: >-
-      {{
-        (nxlog_path_tests.results |
-        selectattr('stat.exists', 'equalto', true) |
-        map(attribute='item') |
-        first)
-        if nxlog_path_tests.results is defined and nxlog_path_tests.results
-        else nxlog_windows_install_dir
-      }}
-  when: nxlog_installation is changed or nxlog_current_version != 'NOT_INSTALLED'
-
+# ============================================================================
+# CONFIGURATION
+# ============================================================================
 - name: Set configuration directory path
   set_fact:
     nxlog_final_conf_dir: '{{ nxlog_actual_install_dir }}\conf'
   when: nxlog_installation is changed or nxlog_current_version != 'NOT_INSTALLED'
 
-# ============================================================================
-# CONFIGURATION
-# ============================================================================
 - name: Create NXLog configuration directory on Windows
   win_file:
     path: '{{ nxlog_final_conf_dir }}'

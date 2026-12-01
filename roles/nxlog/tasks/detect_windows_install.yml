@@ -1,0 +1,16 @@
+---
+- name: Test possible NXLog installation paths
+  win_stat:
+    path: '{{ item }}\nxlog.exe'
+  loop:
+    - '{{ nxlog_windows_install_dir }}'
+    - 'C:\Program Files (x86)\nxlog'
+  register: nxlog_path_tests
+
+- name: Record installation paths where nxlog.exe exists
+  set_fact:
+    nxlog_installed_paths: "{{ nxlog_path_tests.results | selectattr('stat.exists', 'defined') | selectattr('stat.exists') | map(attribute='item') | list }}"
+
+- name: Set the installation directory
+  set_fact:
+    nxlog_actual_install_dir: "{{ nxlog_installed_paths[0] if nxlog_installed_paths | length > 0 else nxlog_windows_install_dir }}"

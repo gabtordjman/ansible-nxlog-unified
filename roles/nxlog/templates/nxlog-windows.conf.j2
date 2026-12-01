@@ -4,7 +4,7 @@
 ## This configuration is used with the "Grafana-CPLEM" project
 ## Host: {{ ansible_hostname }}
 ## OS: {{ ansible_os_family }}
-define ROOT {{ nxlog_windows_install_dir | default('C:\\Program Files\\nxlog') }}
+define ROOT {{ nxlog_actual_install_dir | default(nxlog_windows_install_dir) | default('C:\\Program Files\\nxlog') }}
 
 Moduledir %ROOT%\modules
 CacheDir   %ROOT%\data

@@ -1,10 +1,6 @@
 ---
-# ============================================================================
-# IP ADDRESS - Retrieve from inventory
-# ============================================================================
-- name: Set host IP address from inventory
-  set_fact:
-    nxlog_host_ip: "{{ ansible_host }}"
+- name: Set host IP address
+  include_tasks: host_ip.yml
 
 # ============================================================================
 # CHECK EXISTING INSTALLATION
@@ -37,6 +33,16 @@
 # ============================================================================
 # PREREQUISITES
 # ============================================================================
+- name: Require Debian 11 for the bundled NXLog package
+  fail:
+    msg: >-
+      {{ nxlog_deb_filename }} is the Debian 11 build and needs
+      libssl1.1, libperl5.32 and libpython3.9.
+      This host is {{ ansible_distribution }} {{ ansible_distribution_version }}.
+  when:
+    - nxlog_needs_install | bool
+    - not (ansible_distribution == 'Debian' and ansible_distribution_major_version == '11')
+
 - name: Install missing prerequisites
   apt:
     name: "{{ nxlog_linux_prerequisites }}"

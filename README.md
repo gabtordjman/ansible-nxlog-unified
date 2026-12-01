@@ -12,6 +12,7 @@ This role can be used with the "Grafana-CPLEM" project: [https://github.com/gabt
 
 - Ansible 2.9+
 - Python 3.x
+- Collections `ansible.windows` and `community.windows` (`ansible-galaxy collection install -r requirements.yml` when they are not already installed)
 - For Active Directory: `krb5-user` package
 
 ### Target Servers (Windows)
@@ -23,7 +24,7 @@ This role can be used with the "Grafana-CPLEM" project: [https://github.com/gabt
 
 ### Target Servers (Linux)
 
-- Debian/Ubuntu Linux system
+- Debian 11. The package shipped with Grafana-CPLEM is `nxlog-ce_3.2.2329_debian11_amd64.deb` and links against `libssl1.1`, `libperl5.32` and `libpython3.9`.
 - SSH access and root access (a valid SSH key is required)
 
 ## 🚀 Quick Start
@@ -37,20 +38,22 @@ cd ansible-nxlog-unified
 
 ### 2. Prepare Files
 
-Place required files in `nxlog/files/`:
+Place required files in `roles/nxlog/files/`:
 
 - `nxlog-ce-{version}.msi` - NXLog installer for Windows systems
-- `nxlog-ce-{version}_amd64.deb` - NXLog package for Linux-based systems
+- `nxlog-ce_{version}_debian11_amd64.deb` - NXLog package for Debian 11
 
-If the directory doesn't exist, create it.
+Copy them from the `packages/` directory of [grafana-cplem](https://github.com/gabtordjman/grafana-cplem). For version 3.2.2329 the file names are `nxlog-ce-3.2.2329.msi` and `nxlog-ce_3.2.2329_debian11_amd64.deb`.
 
 ### 3. Configure Variables
 
-Edit `nxlog/defaults/main.yml`:
+Edit `roles/nxlog/defaults/main.yml`:
 
 ```yaml
 nxlog_version: "3.2.2329"  # Must match your MSI filename or DEB package
 ```
+
+Leave `host_ip_address` empty to use the IP from the inventory `ansible_host`, or the host's default IPv4 address when `ansible_host` is a DNS name.
 
 Also edit `deploy-nxlog.yml` and change these variables:
 
@@ -122,8 +125,8 @@ Replace the `ip` fields with the correct IP addresses of your machines that have
 Generate SSH key:
 
 ```bash
-ssh-keygen -t rsa -b 4096 -f ~/.ssh/ansible_key -N ""
-ssh-copy-id -i ~/.ssh/ansible_key.pub user@linux_host
+ssh-keygen -t rsa -b 4096 -f ~/.ssh/ansible_unified -N ""
+ssh-copy-id -i ~/.ssh/ansible_unified.pub user@linux_host
 ```
 
 #### 🏷️ For Kerberos Authentication
