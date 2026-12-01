@@ -9,7 +9,8 @@ nxlog_log_level: "INFO"
 # Configuration Graylog/GELF
 graylog_server_ip: "192.168.1.207"
 graylog_server_port: "12201"
-host_ip_address: ""  # Si vide, utilise ansible_default_ipv4.address automatiquement
+# Empty: use an IP in ansible_host, otherwise ansible_default_ipv4.address.
+host_ip_address: ""
 
 # Variables Windows
 nxlog_msi_filename: "nxlog-ce-{{ nxlog_version }}.msi"
@@ -19,12 +20,25 @@ nxlog_windows_temp_dir: 'C:\Windows\Temp\nxlog_install'
 nxlog_msi_arguments: '/quiet /norestart'
 
 # Variables Linux
-nxlog_deb_filename: "nxlog-ce_{{ nxlog_version }}_amd64.deb"
+# Matches packages/nxlog-ce_3.2.2329_debian11_amd64.deb in grafana-cplem.
+nxlog_deb_filename: "nxlog-ce_{{ nxlog_version }}_debian11_amd64.deb"
 nxlog_linux_conf_path: "/etc/nxlog/nxlog.conf"
 nxlog_linux_temp_dir: "/tmp/nxlog_install"
+# Runtime dependencies of the Debian 11 nxlog-ce package.
 nxlog_linux_prerequisites:
+  - adduser
+  - libapr1
+  - libcap2
   - libdbi1
+  - libexpat1
+  - libpcre3
+  - libperl5.32
+  - libpython3.9
   - libssl1.1
+  - libsystemd0
+  - lsb-base
+  - openssl
+  - zlib1g
 
 # Chemins Linux configurables
 nxlog_cache_dir: "/var/lib/nxlog/data"
